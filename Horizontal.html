@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Theodolite Alignment Tool - Horizontal Method</title>
+  <style>
+    /* ---------- Base / Layout ---------- */
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      background: #f6f7fb;
+      color: #1b1b1b;
+    }
+    .wrap {
+      max-width: 880px;
+      margin: 24px auto 48px auto;
+      padding: 16px;
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      border-radius: 8px;
+    }
+    header h1 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: .2px;
+    }
+    header h1 .accent {
+      color: #1366d6; /* Horizontal Method in different color */
+      font-weight: 700;
+    }
+    .sub { text-align: center; margin: 8px 0 3px; font-weight: 600; }
+    .sub2 { text-align: center; margin: 3px 0 18px; color: #555; }
+
+    .row { display: block; margin: 10px 0; }
+    .label-inline { display: inline-block; min-width: 64px; font-weight: 600; }
+    .units-inline { display: inline-block; margin-left: 6px; color: #666; }
+    .input {
+      width: 180px;
+      padding: 8px 10px;
+      font-size: 16px;
+      border: 1px solid #cfd6e4;
+      border-radius: 6px;
+      background: #fff;
+      outline: none;
+    }
+    .input:focus { border-color: #4a90e2; box-shadow: 0 0 0 3px rgba(19,102,214,0.12); }
+
+    .grid-2 {
+      display: table; width: 100%;
+      border-spacing: 12px 0;
+      margin-top: 6px;
+    }
+    .col {
+      display: table-cell;
+      vertical-align: top;
+      width: 50%;
+    }
+    .col h4 {
+      margin: 6px 0 6px;
+      font-size: 16px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      background: #1366d6;
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .btn.secondary { background: #5b6b89; }
+    .btn:disabled, .disabled {
+      background: #b8c3d9 !important;
+      cursor: not-allowed !important;
+      opacity: .8;
+    }
+    .btn-row { text-align: center; margin-top: 18px; }
+
+    .top-right {
+      position: absolute;
+      right: 16px;
+      top: 16px;
+    }
+
+    /* ---------- Output Frame ---------- */
+    .frame {
+      margin-top: 18px;
+      border: 1px dashed #cfd6e4;
+      border-radius: 8px;
+      padding: 14px;
+      background: #fbfcff;
+    }
+    .instruction {
+      font-size: 22px; font-weight: 800; color: #d64242; /* noticeable */
+      margin-bottom: 8px;
+    }
+    .mono { font-family: Consolas, "Courier New", monospace; }
+
+    /* ---------- Modals / Pop-ups ---------- */
+    .overlay {
+      position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.42);
+      display: none; z-index: 1000;
+    }
+    .modal {
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      -ms-transform: translate(-50%, -50%); /* IE */
+      background: #fff; border-radius: 8px; width: 720px; max-width: 92%;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+      padding: 20px;
+    }
+    .modal h3 { margin-top: 0; }
+    .modal .content { max-height: 60vh; overflow: auto; }
+    .modal .footer { text-align: right; margin-top: 12px; }
+    .error { color: #b00020; font-weight: 700; }
+
+    /* ---------- Helpers ---------- */
+    .center { text-align: center; }
+    .hidden { display: none !important; }
+    .stack > * { display: inline-block; margin-right: 8px; }
+    .stack > *:last-child { margin-right: 0; }
+    .nobr { white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+  <!-- ========== PAGE 1 : Setup ========== -->
+  <div id="page1" class="wrap">
+    <header>
+      <h1>Theodolite Alignment Tool - <span class="accent">Horizontal Method</span></h1>
+      <div class="sub">Setup</div>
+      <div class="sub2">Verify setup and click “Next”</div>
+    </header>
+
+    <!-- Inputs: y_r, x_r, x_t -->
+    <div class="row stack">
+      <span class="label-inline">y_r</span>
+      <input id="y_r" class="input mono" type="text" value="1576.83" aria-label="y_r in millimeters">
+      <span class="units-inline">[mm]</span>
+    </div>
+    <div class="row stack">
+      <span class="label-inline">x_r</span>
+      <input id="x_r" class="input mono" type="text" value="10000" aria-label="x_r in millimeters">
+      <span class="units-inline">[mm]</span>
+    </div>
+    <div class="row stack">
+      <span class="label-inline">x_t</span>
+      <input id="x_t" class="input mono" type="text" value="15000" aria-label="x_t in millimeters">
+      <span class="units-inline">[mm]</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnNext" class="btn">Next</button>
+    </div>
+  </div>
+
+  <!-- Preliminary Instructions Modal -->
+  <div id="prelimOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="prelimTitle">
+    <div class="modal">
+      <h3 id="prelimTitle">Preliminary Instructions</h3>
+      <div class="content">
+        <ol>
+          <li>Align the theodolite cross with the front reference point (screw).</li>
+          <li>Click and hold “0SET” until the displayed horizontal angle is set to 00&deg;00'00".</li>
+          <li>Locate and align the theodolite cross with left and right reference points (Winglets).</li>
+          <li>Identify the horizontal angle displayed at each reference point.</li>
+        </ol>
+      </div>
+      <div class="footer">
+        <button id="btnPrelimContinue" class="btn">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== PAGE 2 : Horizontal angles ========== -->
+  <div id="page2" class="wrap hidden" style="position:relative;">
+    <button id="btnEng" class="btn top-right" disabled="disabled" title="Engineering data (enabled after Enter)">Eng data</button>
+
+    <header>
+      <h1>Theodolite Alignment Tool - <span class="accent">Horizontal Method</span></h1>
+      <div class="sub">Horizontal angles</div>
+      <div class="sub2">Insert horizontal angles from center to left/right reference points and click “Enter”.</div>
+    </header>
+
+    <div class="grid-2">
+      <div class="col">
+        <h4>Left horizontal angle [DMS]:</h4>
+        <div class="row stack">
+          <input id="ang_L_D" class="input mono" type="text" maxlength="3" aria-label="Left degrees">
+          <span class="units-inline nobr">[&deg;]</span>
+        </div>
+        <div class="row stack">
+          <input id="ang_L_M" class="input mono" type="text" maxlength="2" aria-label="Left minutes">
+          <span class="units-inline">[']</span>
+        </div>
+        <div class="row stack">
+          <input id="ang_L_S" class="input mono" type="text" maxlength="2" aria-label="Left seconds">
+          <span class="units-inline">['']</span>
+        </div>
+      </div>
+      <div class="col">
+        <h4>Right horizontal angle [DMS]:</h4>
+        <div class="row stack">
+          <input id="ang_R_D" class="input mono" type="text" maxlength="3" aria-label="Right degrees">
+          <span class="units-inline nobr">[&deg;]</span>
+        </div>
+        <div class="row stack">
+          <input id="ang_R_M" class="input mono" type="text" maxlength="2" aria-label="Right minutes">
+          <span class="units-inline">[']</span>
+        </div>
+        <div class="row stack">
+          <input id="ang_R_S" class="input mono" type="text" maxlength="2" aria-label="Right seconds">
+          <span class="units-inline">['']</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnEnter" class="btn">Enter</button>
+    </div>
+
+    <div id="outputFrame" class="frame" aria-live="polite">
+      <!-- Results appear here -->
+    </div>
+  </div>
+
+  <!-- Error Modal -->
+  <div id="errorOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="errorTitle">
+    <div class="modal">
+      <h3 id="errorTitle" class="error">Error</h3>
+      <div id="errorMsg" class="content" style="white-space:pre-wrap;"></div>
+      <div id="errorDetails" class="content mono hidden"></div>
+      <div class="footer">
+        <button id="btnCloseError" class="btn secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Engineering Data Modal -->
+  <div id="engOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="engTitle">
+    <div class="modal">
+      <h3 id="engTitle">Engineering Data</h3>
+      <div id="engContent" class="content mono" style="white-space:pre-wrap;"></div>
+      <div class="footer">
+        <button id="btnCloseEng" class="btn secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   Theodolite Alignment Tool (single-file, IE-friendly, DOM-ready)
+   ============================================================================ */
+
+(function () {
+  var PI = Math.PI;
+  var PREC_ROUND = 5;          // round to 5 decimals (radians) for matching
+  var INDEX_TOLERANCE = 4;     // as specified
+  var state = {
+    y_r: 1576.83, x_r: 10000, x_t: 15000,
+    table: null,               // will hold d[], alpha_L[], alpha_R[], alpha_tot[]
+    lastResult: null           // snapshot for "Eng data"
+  };
+
+  /* --------- DOM helpers --------- */
+  function $(id){ return document.getElementById(id); }
+  function show(el){ el.style.display = 'block'; }
+  function hide(el){ el.style.display = 'none'; }
+  function showById(id){ show($(id)); }
+  function hideById(id){ hide($(id)); }
+
+  function toNumberSafe(txt){
+    if (typeof txt !== 'string') { return NaN; }
+    // Allow only digits and at most one dot and an optional leading minus
+    var cleaned = txt.replace(/[^0-9.\-]/g, '');
+    // Resolve multiple dots/minus (keep the first minus if it's leading)
+    var firstMinus = cleaned.charAt(0) === '-' ? '-' : '';
+    cleaned = firstMinus + cleaned.substr(firstMinus ? 1 : 0).replace(/-/g,'');
+    var parts = cleaned.split('.');
+    if (parts.length > 2) {
+      cleaned = parts.shift() + '.' + parts.join('');
+    }
+    return parseFloat(cleaned);
+  }
+
+  function restrictToNumberInput(el, allowDot, allowMinus){
+    function sanitize(){
+      var v = el.value;
+      var re = allowDot && allowMinus ? /[^0-9.\-]/g :
+               allowDot ? /[^0-9.]/g :
+               allowMinus ? /[^0-9\-]/g : /[^0-9]/g;
+      v = v.replace(re, '');
+      // fix multiple dots/minus
+      if (allowMinus) {
+        var firstMinus = v.charAt(0) === '-' ? '-' : '';
+        v = firstMinus + v.substr(firstMinus ? 1 : 0).replace(/-/g, '');
+      }
+      if (allowDot) {
+        var p = v.split('.');
+        if (p.length > 2) v = p.shift() + '.' + p.join('');
+      }
+      el.value = v;
+    }
+    if (el.addEventListener) {
+      el.addEventListener('input', sanitize);
+      el.addEventListener('blur', sanitize);
+    } else if (el.attachEvent) {
+      el.attachEvent('onkeyup', sanitize);
+      el.attachEvent('onblur', sanitize);
+    }
+  }
+
+  function restrictToDigits(el){
+    function sanitize(){
+      el.value = el.value.replace(/[^0-9]/g,'');
+    }
+    if (el.addEventListener) {
+      el.addEventListener('input', sanitize);
+      el.addEventListener('blur', sanitize);
+    } else if (el.attachEvent) {
+      el.attachEvent('onkeyup', sanitize);
+      el.attachEvent('onblur', sanitize);
+    }
+  }
+
+  function degToRad(deg){ return deg * PI / 180; }
+  function radToDeg(rad){ return rad * 180 / PI; }
+  function dmsToRad(d, m, s){
+    var dd = d + (m/60.0) + (s/3600.0);
+    return degToRad(dd);
+  }
+  function roundTo(rad, places){
+    var f = Math.pow(10, places || 0);
+    return Math.round(rad * f) / f;
+  }
+
+  // Normalization per spec:
+  // If 0<ang<pi/2 => ang
+  // If 3pi/2<ang<2pi => 2pi - ang
+  // If -pi/2<ang<0 => -ang
+  // else => error
+  function normalizeAngleOrError(rad){
+    if (rad > 0 && rad < (PI/2)) return rad;
+    if (rad > (3*PI/2) && rad < (2*PI)) return (2*PI - rad);
+    if (rad > (-PI/2) && rad < 0) return (-rad);
+    return null; // signals error
+  }
+
+  function formatDMS(d, m, s){
+    return d + "\u00B0" + m + "'" + s + "''";
+  }
+
+  // Build lookup table once for current y_r, x_r, x_t
+  function buildTable(y_r, x_r, x_t){
+    var rows = 1501;
+    var out = { d: [], alpha_L: [], alpha_R: [], alpha_tot: [] };
+    var xr_xt = x_r + x_t;
+    for (var i=0; i<rows; i++){
+      var di = i; // 0..1500 mm
+      var aL = Math.atan((y_r + di)/xr_xt) - Math.atan(di / x_t);
+      var aR = Math.atan((y_r - di)/xr_xt) + Math.atan(di / x_t);
+      out.d.push(di);
+      out.alpha_L.push(aL);
+      out.alpha_R.push(aR);
+      out.alpha_tot.push(aL + aR);
+    }
+    return out;
+  }
+
+  // Find index of closest element in arr to target comparing after rounding to 'places' decimals
+  function findClosestIndexRounded(arr, target, places){
+    var bestIdx = -1, bestAbs = Number.POSITIVE_INFINITY, exactIdx = -1;
+    var t = roundTo(target, places);
+    for (var i=0; i<arr.length; i++){
+      var r = roundTo(arr[i], places);
+      if (r === t){ exactIdx = i; break; }
+      var diff = Math.abs(r - t);
+      if (diff < bestAbs){ bestAbs = diff; bestIdx = i; }
+    }
+    return exactIdx >= 0 ? exactIdx : bestIdx;
+  }
+
+  function betweenExclusive(x, a, b){
+    var lo = Math.min(a,b), hi = Math.max(a,b);
+    return x > lo && x < hi;
+  }
+
+  function showError(message, details){
+    $('errorMsg').innerHTML = String(message || '');
+    if (details) {
+      $('errorDetails').className = 'content mono';
+      $('errorDetails').innerHTML = details;
+    } else {
+      $('errorDetails').className = 'content mono hidden';
+      $('errorDetails').innerHTML = '';
+    }
+    showById('errorOverlay');
+  }
+
+  /* --------- Wiring / Actions --------- */
+  function onNext(){
+    // Read and store y_r, x_r, x_t
+    var y = toNumberSafe($('y_r').value);
+    var xr = toNumberSafe($('x_r').value);
+    var xt = toNumberSafe($('x_t').value);
+    if (!isFinite(y) || !isFinite(xr) || !isFinite(xt)){
+      showError('Please enter numeric values for y_r, x_r, x_t (mm).');
+      return;
+    }
+    if (xr <= 0 || xt <= 0){
+      showError('x_r and x_t must be > 0.');
+      return;
+    }
+    state.y_r = y; state.x_r = xr; state.x_t = xt;
+    // Build lookup table now (once per setup)
+    state.table = buildTable(state.y_r, state.x_r, state.x_t);
+    showById('prelimOverlay');
+  }
+
+  function gotoPage2(){
+    hideById('prelimOverlay');
+    $('page1').className = 'wrap hidden';
+    $('page2').className = 'wrap';
+    window.scrollTo(0,0);
+  }
+
+  function onEnter(){
+    // Parse DMS inputs (digits only, enforced)
+    var LD = parseInt($('ang_L_D').value || '0', 10);
+    var LM = parseInt($('ang_L_M').value || '0', 10);
+    var LS = parseInt($('ang_L_S').value || '0', 10);
+    var RD = parseInt($('ang_R_D').value || '0', 10);
+    var RM = parseInt($('ang_R_M').value || '0', 10);
+    var RS = parseInt($('ang_R_S').value || '0', 10);
+
+    if (isNaN(LD)||isNaN(LM)||isNaN(LS)||isNaN(RD)||isNaN(RM)||isNaN(RS)) {
+      showError('Please fill all DMS boxes with digits.');
+      return;
+    }
+
+    var ang_L_raw = dmsToRad(LD, LM, LS);
+    var ang_R_raw = dmsToRad(RD, RM, RS);
+
+    var nL = normalizeAngleOrError(ang_L_raw);
+    var nR = normalizeAngleOrError(ang_R_raw);
+    if (nL === null || nR === null){
+      showError('One or both angles fall outside the allowed ranges.\n\nAllowed (exclusive) ranges for each angle:\n  (0, \u03C0/2)  or  (3\u03C0/2, 2\u03C0) -> mirrored to (0, \u03C0/2)\n  (-\u03C0/2, 0)  -> mirrored to (0, \u03C0/2)');
+      return;
+    }
+
+    var table = state.table || buildTable(state.y_r, state.x_r, state.x_t);
+    state.table = table; // cache just in case
+
+    // Find closest indices (rounded to 5 decimals in radians)
+    var j_L = findClosestIndexRounded(table.alpha_L, nL, PREC_ROUND);
+    var j_R = findClosestIndexRounded(table.alpha_R, nR, PREC_ROUND);
+
+    var j = -1, route = '';
+    if (j_L === j_R) {
+      j = j_L; route = 'j=j_L=j_R';
+    } else if (Math.abs(j_L - j_R) > INDEX_TOLERANCE) {
+      var ang_tot = nL + nR;
+      var j_tot = findClosestIndexRounded(table.alpha_tot, ang_tot, PREC_ROUND);
+      if (betweenExclusive(j_tot, j_L, j_R)) {
+        j = j_tot; route = 'j=j_tot (between j_L and j_R)';
+      } else {
+        // Construct error details as requested
+        var details = ''
+          + 'index_tolerance = ' + INDEX_TOLERANCE + '\n'
+          + 'j_L = ' + j_L + ', j_R = ' + j_R + ', j_tot = ' + j_tot + '\n'
+          + 'd_L = ' + table.d[j_L] + ' [mm]\n'
+          + 'd_R = ' + table.d[j_R] + ' [mm]\n'
+          + 'd_tot = ' + table.d[j_tot] + ' [mm]\n'
+          + 'alpha_L(j_L) = ' + table.alpha_L[j_L].toFixed(6) + ' [rad]\n'
+          + 'alpha_R(j_R) = ' + table.alpha_R[j_R].toFixed(6) + ' [rad]\n'
+          + 'alpha_tot(j_tot) = ' + table.alpha_tot[j_tot].toFixed(6) + ' [rad]\n'
+          + 'ang_L_rad = ' + nL.toFixed(6) + ' [rad]\n'
+          + 'ang_R_rad = ' + nR.toFixed(6) + ' [rad]\n'
+          + 'ang_tot = ' + ang_tot.toFixed(6) + ' [rad]\n\n'
+          + 'Please verify the measurements on the setup page.';
+        showError('Could not reconcile alpha indices within tolerance (|j_L - j_R| > index_tolerance and j_tot not between them).', details);
+        return;
+      }
+    } else { // |j_L - j_R| <= index_tolerance
+      j = Math.round((j_L + j_R)/2);
+      route = 'j=avg(j_L, j_R)';
+    }
+
+    // Final d from row j
+    var d = table.d[j];
+
+    // Decide instruction text based on L/R comparison
+    var instruction = '';
+    if (nL < nR) instruction = 'Move Theodolite ' + d + ' [mm] to the Left';
+    else if (nL > nR) instruction = 'Move Theodolite ' + d + ' [mm] to the Right';
+    else instruction = 'Theodolite is centered';
+
+    // Render output frame
+    var out = ''
+      + '<div class="instruction">' + instruction + '</div>'
+      + '<div><strong>Left angle:</strong> '
+      + formatDMS(LD, LM, LS) + ' [DMS], '
+      + radToDeg(nL).toFixed(6) + ' [deg]</div>'
+      + '<div><strong>Right angle:</strong> '
+      + formatDMS(RD, RM, RS) + ' [DMS], '
+      + radToDeg(nR).toFixed(6) + ' [deg]</div>'
+      + '<div class="mono" style="margin-top:8px;color:#556;">'
+      + 'Chosen row j=' + j + ' (' + route + '), d=' + d + ' mm'
+      + '</div>';
+    $('outputFrame').innerHTML = out;
+
+    // Save snapshot for Eng data
+    state.lastResult = {
+      y_r: state.y_r, x_r: state.x_r, x_t: state.x_t,
+      ang_L_D: LD, ang_L_M: LM, ang_L_S: LS,
+      ang_R_D: RD, ang_R_M: RM, ang_R_S: RS,
+      ang_L_rad: nL, ang_R_rad: nR,
+      ang_tot: nL + nR,
+      j_L: j_L, j_R: j_R, j: j, d: d,
+      d_L: table.d[j_L], d_R: table.d[j_R],
+      alpha_L_j: table.alpha_L[j], alpha_R_j: table.alpha_R[j],
+      alpha_tot_j: table.alpha_tot[j],
+      index_tolerance: INDEX_TOLERANCE
+    };
+
+    // Enable Eng data button
+    $('btnEng').disabled = false;
+    $('btnEng').className = 'btn top-right';
+  }
+
+  function openEngData(){
+    if (!state.lastResult){ return; }
+    var r = state.lastResult, t = state.table;
+    var s = '';
+    s += '--- Inputs (Setup) ---\n';
+    s += 'y_r = ' + r.y_r + ' [mm]\n';
+    s += 'x_r = ' + r.x_r + ' [mm]\n';
+    s += 'x_t = ' + r.x_t + ' [mm]\n\n';
+
+    s += '--- Inputs (Angles) ---\n';
+    s += 'ang_L = ' + formatDMS(r.ang_L_D, r.ang_L_M, r.ang_L_S) + ' [DMS]\n';
+    s += 'ang_R = ' + formatDMS(r.ang_R_D, r.ang_R_M, r.ang_R_S) + ' [DMS]\n\n';
+
+    s += '--- Normalized Angles ---\n';
+    s += 'ang_L_rad = ' + r.ang_L_rad.toFixed(6) + ' [rad]  (' + radToDeg(r.ang_L_rad).toFixed(6) + ' [deg])\n';
+    s += 'ang_R_rad = ' + r.ang_R_rad.toFixed(6) + ' [rad]  (' + radToDeg(r.ang_R_rad).toFixed(6) + ' [deg])\n';
+    s += 'ang_tot    = ' + r.ang_tot.toFixed(6) + ' [rad]\n\n';
+
+    s += '--- Lookup / Match ---\n';
+    s += 'index_tolerance = ' + r.index_tolerance + '\n';
+    s += 'j_L = ' + r.j_L + ', j_R = ' + r.j_R + ', chosen j = ' + r.j + '\n';
+    s += 'd_L = ' + r.d_L + ' [mm], d_R = ' + r.d_R + ' [mm]\n';
+    s += 'd (chosen) = ' + r.d + ' [mm]\n';
+    s += 'alpha_L(j) = ' + r.alpha_L_j.toFixed(6) + ' [rad]\n';
+    s += 'alpha_R(j) = ' + r.alpha_R_j.toFixed(6) + ' [rad]\n';
+    s += 'alpha_tot(j) = ' + r.alpha_tot_j.toFixed(6) + ' [rad]\n\n';
+
+    s += '--- Table Definition ---\n';
+    s += 'For i = 0..1500 (mm):\n';
+    s += 'alpha_L(i) = atan((y_r + d(i))/(x_r + x_t)) - atan(d(i)/x_t)\n';
+    s += 'alpha_R(i) = atan((y_r - d(i))/(x_r + x_t)) + atan(d(i)/x_t)\n';
+    s += 'alpha_tot(i) = alpha_L(i) + alpha_R(i)\n';
+
+    $('engContent').textContent = s;
+    showById('engOverlay');
+  }
+
+  /* --------- Initialization --------- */
+  function init(){
+    // Input guards
+    restrictToNumberInput($('y_r'), true, true);  // allow dot & minus
+    restrictToNumberInput($('x_r'), true, true);
+    restrictToNumberInput($('x_t'), true, true);
+
+    restrictToDigits($('ang_L_D')); restrictToDigits($('ang_L_M')); restrictToDigits($('ang_L_S'));
+    restrictToDigits($('ang_R_D')); restrictToDigits($('ang_R_M')); restrictToDigits($('ang_R_S'));
+
+    // Buttons
+    $('btnNext').onclick = onNext;
+    $('btnPrelimContinue').onclick = gotoPage2;
+    $('btnEnter').onclick = onEnter;
+
+    $('btnEng').onclick = openEngData;
+    $('btnCloseEng').onclick = function(){ hideById('engOverlay'); };
+    $('btnCloseError').onclick = function(){ hideById('errorOverlay'); };
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(init, 0);
+  } else if (document.addEventListener) {
+    document.addEventListener('DOMContentLoaded', init, false);
+  } else {
+    window.attachEvent('onload', init); // legacy fallback
+  }
+})();
+</script>
+
+</body>
+</html>
